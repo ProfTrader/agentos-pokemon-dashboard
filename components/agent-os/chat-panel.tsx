@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
@@ -9,7 +9,7 @@ import { getPokemonSpriteUrl, useAgentOS } from "@/lib/store";
 const tabs: ChatTab[] = ["Conference", "Direct", "Cron Logs"];
 
 export function ChatPanel({ className = "" }: { className?: string }) {
-  const { agents, chatMessages, sendMessage, getAgentById } = useAgentOS();
+  const { agents, chatMessages, sendMessage, getAgentById, gateway, error } = useAgentOS();
   const [activeTab, setActiveTab] = useState<ChatTab>("Conference");
   const [selectedDirectAgent, setSelectedDirectAgent] = useState<string>(agents[0]?.id ?? "");
   const [draft, setDraft] = useState("");
@@ -40,6 +40,7 @@ export function ChatPanel({ className = "" }: { className?: string }) {
 
   return (
     <motion.section
+      id="communications"
       initial={{ opacity: 0, y: 18 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.55, ease: "easeOut", delay: 0.14 }}
@@ -49,6 +50,11 @@ export function ChatPanel({ className = "" }: { className?: string }) {
         <div>
           <p className="text-xs uppercase tracking-[0.35em] text-zinc-500">Communications</p>
           <h2 className="mt-2 text-2xl font-semibold text-white">Chat interface</h2>
+          <p className="mt-2 text-sm text-zinc-400">
+            {gateway.mode === "live"
+              ? "Polling Gateway sessions and responses."
+              : "Running against the local mock command room."}
+          </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -98,6 +104,12 @@ export function ChatPanel({ className = "" }: { className?: string }) {
               </div>
             </button>
           ))}
+        </div>
+      ) : null}
+
+      {error ? (
+        <div className="mt-4 rounded-[24px] border border-amber-400/20 bg-amber-300/8 px-4 py-3 text-sm text-amber-100">
+          {error}
         </div>
       ) : null}
 
@@ -168,7 +180,7 @@ export function ChatPanel({ className = "" }: { className?: string }) {
             return;
           }
 
-          sendMessage({
+          void sendMessage({
             channel: activeTab,
             content: draft,
             agentId: activeTab === "Direct" ? selectedDirectAgent : undefined,

@@ -1,5 +1,7 @@
-﻿import type { Metadata } from "next";
+import type { Metadata } from "next";
+import { AgentOSAppShell } from "@/components/agent-os/app-shell";
 import { Providers } from "@/components/providers";
+import { AgentOSProvider } from "@/lib/store";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -16,7 +18,11 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body className="antialiased">
-        <Providers>{children}</Providers>
+        <Providers>
+          <AgentOSProvider>
+            <AgentOSAppShell>{children}</AgentOSAppShell>
+          </AgentOSProvider>
+        </Providers>
       </body>
     </html>
   );

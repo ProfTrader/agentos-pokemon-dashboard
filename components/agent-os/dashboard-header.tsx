@@ -1,8 +1,12 @@
-﻿"use client";
+"use client";
 
 import { motion } from "motion/react";
+import { useAgentOS } from "@/lib/store";
 
 export function DashboardHeader() {
+  const { agents, cronJobs, gateway, isLoading } = useAgentOS();
+  const activeRuns = agents.filter((agent) => agent.status !== "Idle").length;
+
   return (
     <motion.header
       initial={{ opacity: 0, y: -16 }}
@@ -31,16 +35,28 @@ export function DashboardHeader() {
 
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="rounded-2xl border border-white/8 bg-black/20 px-4 py-3">
-            <p className="text-xs uppercase tracking-[0.25em] text-zinc-500">Latency</p>
-            <p className="mt-2 text-lg font-semibold text-white">41ms</p>
+            <p className="text-xs uppercase tracking-[0.25em] text-zinc-500">Data Source</p>
+            <p className="mt-2 text-lg font-semibold text-white">{gateway.label}</p>
+            <p className="mt-1 text-xs text-zinc-500">
+              {gateway.connected ? "Connected" : "Fallback active"}
+            </p>
           </div>
           <div className="rounded-2xl border border-white/8 bg-black/20 px-4 py-3">
             <p className="text-xs uppercase tracking-[0.25em] text-zinc-500">Active Runs</p>
-            <p className="mt-2 text-lg font-semibold text-white">12 threads</p>
+            <p className="mt-2 text-lg font-semibold text-white">{activeRuns} agents</p>
+            <p className="mt-1 text-xs text-zinc-500">{cronJobs.length} cron jobs visible</p>
           </div>
           <div className="rounded-2xl border border-white/8 bg-black/20 px-4 py-3">
-            <p className="text-xs uppercase tracking-[0.25em] text-zinc-500">Policy Mode</p>
-            <p className="mt-2 text-lg font-semibold text-white">Strict</p>
+            <p className="text-xs uppercase tracking-[0.25em] text-zinc-500">Sync State</p>
+            <p className="mt-2 text-lg font-semibold text-white">
+              {isLoading ? "Syncing" : "Ready"}
+            </p>
+            <p className="mt-1 text-xs text-zinc-500">
+              {new Date(gateway.lastSync).toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </p>
           </div>
         </div>
       </div>

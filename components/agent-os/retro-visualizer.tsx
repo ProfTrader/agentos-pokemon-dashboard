@@ -11,6 +11,13 @@ const desks = [
   { x: 8, y: 8, w: 2, h: 1, laptopSide: "right" },
 ] as const;
 
+const leadDeskStations = [
+  { x: "49%", y: "47%", label: "Lead dock" },
+  { x: "49%", y: "57%", label: "Review rail" },
+  { x: "40%", y: "52%", label: "Ops lane" },
+  { x: "58%", y: "52%", label: "Task board" },
+] as const;
+
 const chairs = [
   { x: 2, y: 5 },
   { x: 3, y: 5 },
@@ -151,7 +158,15 @@ export function RetroVisualizer({ className = "" }: { className?: string }) {
           ))}
 
           <GridItem x={4} y={5} w={4} h={2} className="p-[5px]" zIndex={58}>
-            <div className="h-full rounded-xl bg-[#8d6e63] shadow-[inset_0_-8px_0_rgba(71,47,39,0.25),inset_0_2px_0_rgba(255,255,255,0.18)]" />
+            <div className="relative h-full rounded-xl bg-[#8d6e63] shadow-[inset_0_-8px_0_rgba(71,47,39,0.25),inset_0_2px_0_rgba(255,255,255,0.18)]">
+              <div className="absolute left-1/2 top-[14%] h-[34%] w-[18%] -translate-x-1/2 rounded-md border border-black/20 bg-[#d7ccc8]" />
+              <div className="absolute left-1/2 top-[20%] h-[18%] w-[10%] -translate-x-1/2 rounded-sm bg-[#7dd3fc]" />
+              <div className="absolute bottom-[18%] left-[14%] right-[14%] flex items-center justify-between text-[9px] font-semibold uppercase tracking-[0.18em] text-stone-200/85">
+                <span>Ops</span>
+                <span>Lead</span>
+                <span>Flow</span>
+              </div>
+            </div>
           </GridItem>
 
           <GridItem x={9} y={2} className="grid place-items-center p-1" zIndex={42}>
@@ -177,6 +192,21 @@ export function RetroVisualizer({ className = "" }: { className?: string }) {
           ))}
         </div>
 
+        <div className="pointer-events-none absolute inset-0">
+          {leadDeskStations.map((station) => (
+            <div
+              key={station.label}
+              className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1"
+              style={{ left: station.x, top: station.y, zIndex: 150 }}
+            >
+              <div className="h-3 w-3 rounded-full border border-cyan-200/50 bg-cyan-300/35 shadow-[0_0_10px_rgba(103,232,249,0.35)]" />
+              <span className="rounded-full border border-black/10 bg-[#f4ead6]/85 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-stone-700">
+                {station.label}
+              </span>
+            </div>
+          ))}
+        </div>
+
         <div className="absolute inset-0">
           {agents.map((agent) => (
             <motion.div
@@ -187,22 +217,26 @@ export function RetroVisualizer({ className = "" }: { className?: string }) {
               }}
               transition={{
                 type: "spring",
-                stiffness: 45,
-                damping: 15,
+                stiffness: 38,
+                damping: 16,
               }}
               style={{
-                zIndex: agent.y * 10 + 10,
+                zIndex: 320 + Math.round(agent.y * 10),
               }}
               className="absolute h-[11%] w-[11%] [transform:translate(-50%,-50%)]"
             >
               <div className="relative h-full w-full">
                 <div className="absolute bottom-[10%] left-1/2 h-2.5 w-8 -translate-x-1/2 rounded-full bg-black/30 blur-[1px]" />
 
-                {agent.status === "Working" ? (
+                {agent.status === "Working" || agent.status === "Cron" ? (
                   <motion.div
                     animate={{ rotate: [45, 405], y: [0, -2, 0] }}
                     transition={{ duration: 1.8, repeat: Infinity, ease: "linear" }}
-                    className="absolute left-1/2 top-0 h-3.5 w-3.5 -translate-x-1/2 rotate-45 rounded-[2px] border border-emerald-100/70 bg-emerald-400 shadow-[0_0_12px_rgba(74,222,128,0.55)]"
+                    className={`absolute left-1/2 top-0 h-3.5 w-3.5 -translate-x-1/2 rotate-45 rounded-[2px] border shadow-[0_0_12px_rgba(74,222,128,0.55)] ${
+                      agent.status === "Cron"
+                        ? "border-amber-100/70 bg-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.5)]"
+                        : "border-emerald-100/70 bg-emerald-400"
+                    }`}
                   />
                 ) : null}
 
@@ -228,6 +262,10 @@ export function RetroVisualizer({ className = "" }: { className?: string }) {
                     className="pixel-art h-[62px] w-[62px] object-contain sm:h-[70px] sm:w-[70px]"
                   />
                 </motion.div>
+
+                <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-black/10 bg-[#f4ead6]/92 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-stone-700 shadow-[0_4px_10px_rgba(0,0,0,0.12)]">
+                  {agent.status}
+                </div>
               </div>
             </motion.div>
           ))}
