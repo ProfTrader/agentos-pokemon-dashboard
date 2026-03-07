@@ -2,44 +2,56 @@
 
 import Image from "next/image";
 import { motion } from "motion/react";
-import { OFFICE_DESK_LAYOUTS, OFFICE_ROUTE_FLOW } from "@/lib/agent-os/office-layout";
+import {
+  OFFICE_DESKS,
+  OFFICE_DESK_LAYOUTS,
+  OFFICE_ROUTE_FLOW,
+  OFFICE_SCENE_PROPS,
+  OFFICE_STAGE,
+  type DeskLayout,
+  type SceneProp,
+} from "@/lib/agent-os/office-layout";
 import { getPokemonSpriteUrl, useAgentOS } from "@/lib/store";
-
-const bookshelves = [
-  { x: 1, y: 1, w: 3 },
-  { x: 4, y: 1, w: 3 },
-  { x: 7, y: 1, w: 3 },
-] as const;
 
 const routeLegendTone: Record<(typeof OFFICE_ROUTE_FLOW)[number], string> = {
   "Waiting Desk":
-    "font-pixel border border-[#73531e]/65 bg-[#3d2c13]/78 text-[#f3d879] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]",
+    "border-[#8d6423] bg-[#3b2811] text-[#f3d26d] shadow-[inset_0_0_0_1px_rgba(255,230,170,0.08)]",
   "On-Demand Desk":
-    "font-pixel border border-[#3b6271]/65 bg-[#142e39]/78 text-[#9ad8f1] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]",
+    "border-[#37677a] bg-[#102935] text-[#92dff8] shadow-[inset_0_0_0_1px_rgba(210,245,255,0.08)]",
   "Working Desk":
-    "font-pixel border border-[#2d6940]/65 bg-[#11311d]/78 text-[#8ce0a8] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]",
+    "border-[#2f6741] bg-[#102c18] text-[#86e3a6] shadow-[inset_0_0_0_1px_rgba(222,255,231,0.08)]",
   "Reporting Desk":
-    "font-pixel border border-[#69446f]/65 bg-[#2d1b34]/78 text-[#e1b0ee] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]",
+    "border-[#684072] bg-[#281630] text-[#e3b4f5] shadow-[inset_0_0_0_1px_rgba(250,232,255,0.08)]",
 };
 
-const placardTone = {
-  "Waiting Desk": "border-[#d4b042]/70 bg-[#f0d364] text-[#5d4612]",
-  "On-Demand Desk": "border-[#6db5d4]/70 bg-[#8fd7f1] text-[#144257]",
-  "Working Desk": "border-[#58bb74]/70 bg-[#73d992] text-[#114127]",
-  "Reporting Desk": "border-[#c58fe0]/70 bg-[#dbacef] text-[#4b235e]",
-} as const;
-
-const agentDeskTone = {
-  "Waiting Desk": "border-[#d7ba55]/65 bg-[#efd564] text-[#5c4414]",
-  "On-Demand Desk": "border-[#72bcdb]/65 bg-[#9adcf3] text-[#153f53]",
-  "Working Desk": "border-[#5fc17a]/65 bg-[#89e0a3] text-[#0f3e24]",
-  "Reporting Desk": "border-[#c792de]/65 bg-[#dfb5ef] text-[#502863]",
-} as const;
-
 const statusTone = {
-  Idle: "border border-white/10 bg-zinc-800/82 text-zinc-100",
-  Working: "border border-emerald-300/20 bg-emerald-500/18 text-emerald-100",
-  Cron: "border border-amber-300/20 bg-amber-500/18 text-amber-100",
+  Idle: {
+    glow: "bg-[#f8c56d]",
+    label: "border-[#6d4e1f] bg-[#2d1d10] text-[#f6d694]",
+  },
+  Working: {
+    glow: "bg-[#5fe08f]",
+    label: "border-[#2d6e43] bg-[#12311c] text-[#adf0c1]",
+  },
+  Cron: {
+    glow: "bg-[#f0be4d]",
+    label: "border-[#7e5d17] bg-[#33260d] text-[#f6db95]",
+  },
+} as const;
+
+const deskSummaryTone: Record<DeskLayout["summaryTone"], string> = {
+  amber: "border-[#8d6423] bg-[#342213] text-[#f2cf77]",
+  sky: "border-[#34657c] bg-[#142635] text-[#9fe5ff]",
+  emerald: "border-[#2f6c40] bg-[#132a1a] text-[#99ecb7]",
+  violet: "border-[#74458d] bg-[#261631] text-[#e4b6f1]",
+};
+
+const propTone = {
+  neutral: "border-[#5c5148] bg-[#2a221c]",
+  amber: "border-[#8d6423] bg-[#342213]",
+  sky: "border-[#34657c] bg-[#122937]",
+  emerald: "border-[#2f6c40] bg-[#142b1a]",
+  violet: "border-[#74458d] bg-[#261631]",
 } as const;
 
 function GridItem({
@@ -73,241 +85,341 @@ function GridItem({
   );
 }
 
+function anchorTransform(align: DeskLayout["plaque"]["align"]) {
+  if (align === "left") {
+    return "translate(0,-50%)";
+  }
+
+  if (align === "right") {
+    return "translate(-100%,-50%)";
+  }
+
+  return "translate(-50%,-50%)";
+}
+
 function DeskPlacard({
-  label,
-  deskId,
-  className = "",
+  desk,
+  occupancy,
 }: {
-  label: (typeof OFFICE_ROUTE_FLOW)[number];
-  deskId: (typeof OFFICE_ROUTE_FLOW)[number];
-  className?: string;
+  desk: DeskLayout;
+  occupancy: number;
 }) {
   return (
     <div
-      className={`font-pixel absolute rounded-[13px] border px-3 py-1 text-center text-[8px] uppercase tracking-[0.14em] shadow-[0_5px_0_rgba(0,0,0,0.14)] sm:text-[9px] ${placardTone[deskId]} ${className}`}
+      className={`font-pixel absolute flex min-w-[6rem] items-center justify-center gap-2 border-[2px] px-3 py-1 text-[8px] uppercase tracking-[0.16em] shadow-[0_4px_0_rgba(0,0,0,0.18)] sm:text-[9px] ${deskSummaryTone[desk.summaryTone]}`}
+      style={{
+        left: `${desk.plaque.x}%`,
+        top: `${desk.plaque.y}%`,
+        transform: anchorTransform(desk.plaque.align),
+      }}
     >
-      {label}
+      <span>{desk.label}</span>
+      <span className="inline-flex h-4 min-w-4 items-center justify-center border border-black/20 bg-black/20 px-1 text-[7px] text-white">
+        {occupancy}
+      </span>
     </div>
   );
 }
 
-function WaitingDeskScene() {
-  return (
-    <div className="relative h-full w-full">
-      <div className="absolute inset-x-[10%] bottom-[8%] top-[16%] rounded-[30px] bg-[#81542f]/18 blur-[3px]" />
-      <div className="absolute inset-x-[10%] bottom-[10%] top-[14%] rounded-[28px] border border-[#9e6d3a]/55 bg-[linear-gradient(180deg,#b88753,#85562f)] shadow-[inset_0_2px_0_rgba(255,242,214,0.28),0_12px_0_rgba(101,60,32,0.2)]">
-        <div className="absolute left-[11%] top-[18%] h-[28%] w-[46%] rounded-[22px] border border-[#8f5e33]/55 bg-[linear-gradient(180deg,#d49f69,#b87945)] shadow-[0_8px_0_rgba(119,73,39,0.18)]">
-          <div className="absolute inset-x-[10%] bottom-[18%] top-[18%] rounded-[16px] bg-[linear-gradient(180deg,#ecc392,#dda56c)] shadow-[inset_0_2px_0_rgba(255,240,216,0.24)]" />
-        </div>
-        <div className="absolute left-[18%] top-[55%] h-[13%] w-[30%] rounded-[14px] border border-[#6a4423]/50 bg-[#714724] shadow-[0_5px_0_rgba(66,42,22,0.2)]" />
-        <div className="absolute right-[11%] top-[20%] h-[28%] w-[23%] rounded-[18px] border border-[#c1ab7b]/55 bg-[linear-gradient(180deg,#f5efdf,#e8dec5)] shadow-[0_6px_0_rgba(147,122,82,0.18)]">
-          <div className="absolute left-[24%] top-[20%] h-[16%] w-[22%] rounded-full bg-[#efe5bb]" />
-          <div className="absolute right-[18%] top-[16%] h-[22%] w-[26%] rounded-full bg-[#ffffff]" />
-          <div className="absolute bottom-[12%] left-[18%] right-[18%] h-[18%] rounded-full bg-[#8db7d2]/75" />
-        </div>
-        <div className="absolute left-[12%] bottom-[10%] flex gap-2">
-          <div className="h-5 w-5 rounded-full border border-[#e9dcb9]/50 bg-[#f2e6c0]" />
-          <div className="h-6 w-6 rounded-full border border-[#e9dcb9]/50 bg-[#ead9a9]" />
-        </div>
-        <div className="absolute right-[10%] bottom-[10%] h-[26%] w-[24%] rounded-[18px] border border-[#5e7a3f]/45 bg-[linear-gradient(180deg,rgba(74,140,54,0.1),rgba(52,115,45,0.22))]">
-          <div className="absolute left-[12%] top-[34%] h-[24%] w-[28%] rounded-full bg-[#5ab453]" />
-          <div className="absolute left-[28%] top-[20%] h-[32%] w-[34%] rounded-full bg-[#4ea246]" />
-          <div className="absolute right-[16%] top-[30%] h-[28%] w-[28%] rounded-full bg-[#6fc06a]" />
-          <div className="absolute left-1/2 bottom-[12%] h-[18%] w-[42%] -translate-x-1/2 rounded-b-[10px] rounded-t-[6px] bg-[#855949]" />
-        </div>
-      </div>
-      <DeskPlacard
-        label="Waiting Desk"
-        deskId="Waiting Desk"
-        className="bottom-[2%] left-1/2 -translate-x-1/2"
-      />
-    </div>
-  );
-}
+function ScenePropElement({ prop }: { prop: SceneProp }) {
+  const toneClass = propTone[prop.tone ?? "neutral"];
 
-function OnDemandDeskScene() {
-  return (
-    <div className="relative h-full w-full">
-      <div className="absolute inset-x-[10%] bottom-[14%] top-[18%] rounded-[26px] bg-sky-950/10 blur-[3px]" />
-      <div className="absolute inset-x-[10%] bottom-[16%] top-[18%] rounded-[24px] border border-[#94b9c5]/55 bg-[linear-gradient(180deg,#d9eaef,#bdd7e0)] shadow-[inset_0_2px_0_rgba(255,255,255,0.3),0_10px_0_rgba(90,120,130,0.16)]">
-        <div className="absolute inset-x-[12%] top-[24%] h-[38%] rounded-[22px] border border-[#96663a]/55 bg-[linear-gradient(180deg,#d3a16d,#a26f3e)] shadow-[inset_0_2px_0_rgba(255,241,211,0.24),0_8px_0_rgba(91,60,33,0.2)]">
-          <div className="absolute inset-x-[8%] top-[12%] h-[26%] rounded-[14px] border border-[#5086a0]/50 bg-[linear-gradient(180deg,#9dd3ea,#67b2d3)]">
-            <div className="absolute left-[10%] top-[28%] h-[18%] w-[22%] rounded-full bg-white/35" />
-            <div className="absolute left-[38%] top-[40%] h-[14%] w-[16%] rounded-full bg-sky-100/45" />
-            <div className="absolute right-[12%] top-[24%] h-[22%] w-[18%] rounded-full bg-cyan-100/35" />
+  if (prop.kind === "bookshelf") {
+    return (
+      <GridItem x={prop.x} y={prop.y} w={prop.w} h={prop.h} className="self-end px-1 pt-1" zIndex={prop.zIndex}>
+        <div className="h-[70%] border-[3px] border-[#4a3228] bg-[#6e4c40] shadow-[0_7px_0_rgba(49,31,24,0.35)]">
+          <div className="h-full bg-[repeating-linear-gradient(to_bottom,#845c4e_0,#845c4e_4px,#5e4035_4px,#5e4035_12px)]" />
+        </div>
+      </GridItem>
+    );
+  }
+
+  if (prop.kind === "runner-vertical") {
+    return (
+      <GridItem x={prop.x} y={prop.y} w={prop.w} h={prop.h} className="px-1 py-2" zIndex={prop.zIndex}>
+        <div className="h-full border-[2px] border-white/10 bg-[linear-gradient(180deg,rgba(255,244,216,0.45),rgba(226,211,183,0.24))] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.14)]" />
+      </GridItem>
+    );
+  }
+
+  if (prop.kind === "runner-horizontal") {
+    return (
+      <GridItem x={prop.x} y={prop.y} w={prop.w} h={prop.h} className="px-2 py-1" zIndex={prop.zIndex}>
+        <div className="h-full border-[2px] border-white/10 bg-[linear-gradient(90deg,rgba(255,244,216,0.48),rgba(228,214,188,0.26))] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.14)]" />
+      </GridItem>
+    );
+  }
+
+  if (prop.kind === "planter") {
+    return (
+      <GridItem x={prop.x} y={prop.y} w={prop.w} h={prop.h} className="px-1 pb-1 pt-2" zIndex={prop.zIndex}>
+        <div className="relative h-full">
+          <div className="absolute bottom-0 left-1/2 h-[34%] w-[58%] -translate-x-1/2 border-[2px] border-[#4f3427] bg-[#7e5647]" />
+          <div className="absolute left-[12%] top-[14%] h-[40%] w-[46%] rounded-full bg-[#6dcd67]" />
+          <div className="absolute right-[12%] top-[8%] h-[44%] w-[46%] rounded-full bg-[#4fae48]" />
+        </div>
+      </GridItem>
+    );
+  }
+
+  if (prop.kind === "memo-board") {
+    return (
+      <GridItem x={prop.x} y={prop.y} w={prop.w} h={prop.h} className="px-1 py-1" zIndex={prop.zIndex}>
+        <div className={`relative h-full border-[3px] px-1 py-2 ${toneClass}`}>
+          <div className="h-full border border-white/10 bg-[#f3ebdc]/90 text-center text-[7px] font-bold uppercase tracking-[0.18em] text-[#52336a]">
+            <div className="pt-1">Ops</div>
+            <div className="pt-2 text-[6px] text-[#6f4f84]">{prop.label}</div>
           </div>
-          <div className="absolute left-[10%] bottom-[18%] flex gap-1.5">
-            <div className="h-3 w-7 rounded-full bg-[#f5ebcc]/85" />
-            <div className="h-3 w-5 rounded-full bg-[#e2d0a6]/85" />
-            <div className="h-3 w-6 rounded-full bg-[#d5bd88]/85" />
+        </div>
+      </GridItem>
+    );
+  }
+
+  if (prop.kind === "signal-lamp") {
+    return (
+      <GridItem x={prop.x} y={prop.y} w={prop.w} h={prop.h} className="px-3 py-2" zIndex={prop.zIndex}>
+        <div className="relative h-full border-[2px] border-[#56462c] bg-[#3d2f1c]">
+          <motion.div
+            animate={{ opacity: [0.45, 1, 0.45] }}
+            transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
+            className="absolute left-1/2 top-[22%] h-4 w-4 -translate-x-1/2 rounded-full bg-[#89deff] shadow-[0_0_18px_rgba(120,220,255,0.65)]"
+          />
+        </div>
+      </GridItem>
+    );
+  }
+
+  return (
+    <GridItem x={prop.x} y={prop.y} w={prop.w} h={prop.h} className="px-1 py-1" zIndex={prop.zIndex}>
+      <div className={`relative h-full border-[3px] ${toneClass}`}>
+        <div className="absolute inset-x-[16%] top-[14%] h-[10%] bg-white/12" />
+        <div className="absolute inset-x-[16%] top-[34%] h-[10%] bg-white/12" />
+        <div className="absolute inset-x-[16%] top-[54%] h-[10%] bg-white/12" />
+        <div className="absolute inset-x-[16%] top-[74%] h-[10%] bg-white/12" />
+      </div>
+    </GridItem>
+  );
+}
+
+function DeskShell({
+  accent,
+  children,
+}: {
+  accent: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="absolute inset-[8%] border-[3px] border-[#4d331c] bg-[#9d7041] shadow-[0_10px_0_rgba(70,42,20,0.22)]">
+      <div
+        className="absolute inset-[7%] border border-white/10"
+        style={{
+          background: `linear-gradient(180deg, color-mix(in srgb, ${accent} 28%, #f1e2c5), color-mix(in srgb, ${accent} 52%, #6c4d2c))`,
+        }}
+      />
+      {children}
+    </div>
+  );
+}
+
+function DeskInterior({ desk }: { desk: DeskLayout }) {
+  if (desk.variant === "lounge") {
+    return (
+      <>
+        <div className="absolute left-[11%] top-[18%] h-[30%] w-[48%] border-[3px] border-[#80522f] bg-[#cb965f] shadow-[0_6px_0_rgba(108,66,34,0.18)]">
+          <div className="absolute inset-[12%] border border-white/14 bg-[#f0be8b]" />
+        </div>
+        <div className="absolute left-[18%] top-[56%] h-[12%] w-[30%] border-[2px] border-[#603a1d] bg-[#774824]" />
+        <div className="absolute right-[10%] top-[20%] h-[28%] w-[24%] border-[3px] border-[#c1a97b] bg-[#efe5ce]">
+          <div className="absolute left-[18%] top-[20%] h-[14%] w-[22%] rounded-full bg-[#e8ddb7]" />
+          <div className="absolute right-[16%] top-[18%] h-[18%] w-[24%] rounded-full bg-[#ffffff]" />
+          <div className="absolute bottom-[12%] left-[18%] right-[18%] h-[16%] bg-[#89b4d0]" />
+        </div>
+        <div className="absolute left-[12%] bottom-[12%] flex gap-2">
+          <div className="h-5 w-5 rounded-full border border-[#ead8aa]/70 bg-[#f5ebc7]" />
+          <div className="h-6 w-6 rounded-full border border-[#ead8aa]/70 bg-[#e7d097]" />
+        </div>
+        <div className="absolute right-[10%] bottom-[10%] h-[24%] w-[24%] border-[3px] border-[#4e6d35] bg-[#d9ebcb]">
+          <div className="absolute left-[12%] top-[34%] h-[22%] w-[26%] rounded-full bg-[#59b051]" />
+          <div className="absolute left-[30%] top-[18%] h-[30%] w-[32%] rounded-full bg-[#4c9e44]" />
+          <div className="absolute right-[14%] top-[26%] h-[24%] w-[24%] rounded-full bg-[#72c56c]" />
+          <div className="absolute left-1/2 bottom-[12%] h-[18%] w-[42%] -translate-x-1/2 bg-[#875848]" />
+        </div>
+      </>
+    );
+  }
+
+  if (desk.variant === "dispatch") {
+    return (
+      <>
+        <div className="absolute inset-x-[12%] top-[24%] h-[38%] border-[3px] border-[#81522a] bg-[#c8945f] shadow-[0_7px_0_rgba(92,60,33,0.18)]">
+          <div className="absolute inset-x-[8%] top-[10%] h-[28%] border-[2px] border-[#48748a] bg-[#7cc7e7]">
+            <div className="absolute left-[10%] top-[24%] h-[18%] w-[22%] rounded-full bg-white/35" />
+            <div className="absolute left-[40%] top-[36%] h-[14%] w-[16%] rounded-full bg-sky-100/45" />
+            <div className="absolute right-[12%] top-[20%] h-[22%] w-[18%] rounded-full bg-cyan-100/35" />
+          </div>
+          <div className="absolute left-[10%] bottom-[16%] flex gap-1.5">
+            <div className="h-3 w-6 bg-[#f5ebcc]/90" />
+            <div className="h-3 w-4 bg-[#ddc28c]/90" />
+            <div className="h-3 w-5 bg-[#d6bb82]/90" />
           </div>
           <div className="absolute right-[10%] bottom-[16%] flex gap-1.5">
-            <div className="h-4 w-4 rounded-full border border-white/15 bg-[#c94149]" />
-            <div className="h-4 w-4 rounded-full border border-white/15 bg-[#f4f1e7]" />
+            <div className="h-4 w-4 border border-white/20 bg-[#d3454d]" />
+            <div className="h-4 w-4 border border-white/20 bg-[#f5f1e4]" />
           </div>
         </div>
-        <div className="absolute left-[22%] bottom-[18%] h-[16%] w-[16%] rounded-t-[12px] rounded-b-[8px] border border-[#415e6a]/35 bg-[#607e8b] shadow-[0_4px_0_rgba(42,60,66,0.18)]" />
-        <div className="absolute right-[22%] bottom-[18%] h-[16%] w-[16%] rounded-t-[12px] rounded-b-[8px] border border-[#415e6a]/35 bg-[#607e8b] shadow-[0_4px_0_rgba(42,60,66,0.18)]" />
-      </div>
-      <DeskPlacard
-        label="On-Demand Desk"
-        deskId="On-Demand Desk"
-        className="left-1/2 top-[6%] -translate-x-1/2"
-      />
-    </div>
-  );
-}
+        <div className="absolute left-[20%] bottom-[18%] h-[18%] w-[18%] border-[2px] border-[#435d67] bg-[#64808d]" />
+        <div className="absolute right-[20%] bottom-[18%] h-[18%] w-[18%] border-[2px] border-[#435d67] bg-[#64808d]" />
+      </>
+    );
+  }
 
-function WorkPod({ glow = false }: { glow?: boolean }) {
+  if (desk.variant === "work-pods") {
+    return (
+      <div className="absolute inset-[10%] grid grid-cols-2 grid-rows-2 gap-3">
+        {Array.from({ length: 4 }, (_, index) => (
+          <div key={index} className="relative border-[3px] border-[#8b6b3f] bg-[#d7c596] shadow-[0_6px_0_rgba(100,73,40,0.16)]">
+            <div className="absolute inset-x-[12%] top-[10%] h-[30%] border-[2px] border-[#294449] bg-[#243f4b]">
+              <div
+                className={`absolute inset-[10%] ${
+                  index % 2 === 0
+                    ? "bg-[linear-gradient(180deg,#6bdd84,#289c4e)]"
+                    : "bg-[linear-gradient(180deg,#8fd0a7,#4e926a)]"
+                }`}
+              />
+            </div>
+            <div className="absolute left-[18%] right-[18%] top-[52%] h-[10%] bg-[#8d7348]" />
+            <div className="absolute left-[26%] right-[26%] top-[66%] h-[6%] bg-[#f3ead1]/85" />
+            <div className="absolute left-1/2 bottom-[10%] h-[18%] w-[32%] -translate-x-1/2 border-[2px] border-[#354149] bg-[#435059]" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   return (
-    <div className="relative rounded-[18px] border border-[#9a7a4c]/50 bg-[linear-gradient(180deg,#dbcda8,#bea174)] shadow-[inset_0_2px_0_rgba(255,243,217,0.26),0_7px_0_rgba(102,76,42,0.16)]">
-      <div className="absolute inset-x-[10%] top-[12%] h-[28%] rounded-[12px] border border-[#27444a]/55 bg-[#223f4f] shadow-[0_4px_0_rgba(19,39,47,0.18)]">
-        <div
-          className={`absolute inset-[10%] rounded-[8px] ${
-            glow
-              ? "bg-[linear-gradient(180deg,#67d67f,#2ea652)]"
-              : "bg-[linear-gradient(180deg,#8fd0a7,#51986e)]"
-          }`}
-        />
+    <>
+      <div className="absolute left-[10%] right-[18%] top-[28%] h-[40%] border-[3px] border-[#83522f] bg-[#ca9663] shadow-[0_7px_0_rgba(88,60,34,0.18)]">
+        <div className="absolute left-[10%] top-[16%] h-[42%] w-[28%] border-[2px] border-[#50375b] bg-[#f094d0] p-1">
+          <div className="h-full bg-[linear-gradient(180deg,#f094d0,#ae71d1)]" />
+        </div>
+        <div className="absolute left-[10%] bottom-[14%] h-[16%] w-[20%] border-[2px] border-[#d2c19a] bg-[#f4ebdb]" />
+        <div className="absolute right-[10%] top-[18%] space-y-2">
+          <div className="h-3 w-10 bg-[#f7eef7]/85" />
+          <div className="h-3 w-12 bg-[#e5d4ea]/82" />
+          <div className="h-3 w-7 bg-[#cda9df]/80" />
+        </div>
       </div>
-      <div className="absolute left-[16%] right-[16%] top-[50%] h-[10%] rounded-full bg-[#8e7348]" />
-      <div className="absolute left-[24%] right-[24%] top-[62%] h-[6%] rounded-full bg-[#f4ead1]/82" />
-      <div className="absolute left-1/2 bottom-[8%] h-[18%] w-[30%] -translate-x-1/2 rounded-t-[10px] rounded-b-[14px] border border-[#354149]/35 bg-[#435059] shadow-[0_4px_0_rgba(28,37,41,0.18)]" />
-    </div>
+      <div className="absolute right-[9%] top-[26%] h-[42%] w-[12%] border-[3px] border-[#c8b69b] bg-[#f0e6d5] shadow-[0_6px_0_rgba(145,122,86,0.16)]">
+        <div className="absolute inset-x-[18%] top-[24%] h-[7%] bg-[#b79ac4]" />
+        <div className="absolute inset-x-[18%] top-[44%] h-[7%] bg-[#b79ac4]" />
+        <div className="absolute inset-x-[18%] top-[64%] h-[7%] bg-[#b79ac4]" />
+      </div>
+    </>
   );
 }
 
-function WorkingDeskScene() {
+function DeskSurface({
+  desk,
+  occupancy,
+}: {
+  desk: DeskLayout;
+  occupancy: number;
+}) {
   return (
     <div className="relative h-full w-full">
-      <div className="absolute inset-x-[7%] bottom-[7%] top-[10%] rounded-[28px] bg-emerald-950/10 blur-[3px]" />
-      <div className="absolute inset-x-[7%] bottom-[8%] top-[10%] rounded-[28px] border border-[#7da182]/50 bg-[linear-gradient(180deg,#d8e7d2,#bdd2b7)] shadow-[inset_0_2px_0_rgba(255,255,255,0.25),0_12px_0_rgba(85,112,80,0.16)]">
-        <div className="absolute inset-[10%] grid grid-cols-2 grid-rows-2 gap-3">
-          <WorkPod glow />
-          <WorkPod />
-          <WorkPod />
-          <WorkPod glow />
-        </div>
-      </div>
-      <DeskPlacard
-        label="Working Desk"
-        deskId="Working Desk"
-        className="left-1/2 top-[4%] -translate-x-1/2"
-      />
+      <div className="absolute inset-[6%] bg-black/10 blur-[3px]" />
+      <DeskShell accent={desk.accent}>
+        <DeskInterior desk={desk} />
+      </DeskShell>
+      <DeskPlacard desk={desk} occupancy={occupancy} />
     </div>
   );
 }
 
-function ReportingDeskScene() {
-  return (
-    <div className="relative h-full w-full">
-      <div className="absolute inset-x-[10%] bottom-[14%] top-[18%] rounded-[26px] bg-fuchsia-950/10 blur-[3px]" />
-      <div className="absolute inset-x-[10%] bottom-[16%] top-[18%] rounded-[24px] border border-[#b89bc5]/52 bg-[linear-gradient(180deg,#e5d8ec,#cfbdd9)] shadow-[inset_0_2px_0_rgba(255,255,255,0.28),0_10px_0_rgba(105,79,120,0.16)]">
-        <div className="absolute left-[10%] right-[18%] top-[28%] h-[40%] rounded-[22px] border border-[#926238]/52 bg-[linear-gradient(180deg,#cea06c,#9e6e3d)] shadow-[inset_0_2px_0_rgba(255,239,209,0.25),0_8px_0_rgba(88,60,34,0.18)]">
-          <div className="absolute left-[10%] top-[18%] h-[40%] w-[26%] rounded-[14px] border border-[#50385c]/55 bg-[#4d425f] p-1 shadow-[0_5px_0_rgba(56,42,66,0.18)]">
-            <div className="h-full rounded-[10px] bg-[linear-gradient(180deg,#f093cf,#b974d6)]" />
-          </div>
-          <div className="absolute left-[10%] bottom-[14%] h-[16%] w-[20%] rounded-[12px] border border-[#ccbea2]/55 bg-[#f6ecdb] shadow-[0_4px_0_rgba(151,126,88,0.15)]" />
-          <div className="absolute right-[10%] top-[20%] space-y-2">
-            <div className="h-3 w-10 rounded-full bg-[#f4ebf6]/85" />
-            <div className="h-3 w-12 rounded-full bg-[#e4d3ea]/82" />
-            <div className="h-3 w-7 rounded-full bg-[#cda9df]/80" />
-          </div>
-        </div>
-        <div className="absolute right-[9%] top-[26%] h-[42%] w-[12%] rounded-[16px] border border-[#c9b79b]/55 bg-[linear-gradient(180deg,#f4ecdf,#e6dac4)] shadow-[0_6px_0_rgba(145,122,86,0.16)]">
-          <div className="absolute inset-x-[18%] top-[24%] h-[7%] rounded-full bg-[#b79ac4]" />
-          <div className="absolute inset-x-[18%] top-[44%] h-[7%] rounded-full bg-[#b79ac4]" />
-          <div className="absolute inset-x-[18%] top-[64%] h-[7%] rounded-full bg-[#b79ac4]" />
-        </div>
-      </div>
-      <DeskPlacard
-        label="Reporting Desk"
-        deskId="Reporting Desk"
-        className="bottom-[2%] left-1/2 -translate-x-1/2"
-      />
-    </div>
+function stagePosition(x: number, y: number) {
+  const cellWidth = 100 / OFFICE_STAGE.columns;
+  const cellHeight = 100 / OFFICE_STAGE.rows;
+
+  return {
+    left: `${x * cellWidth + OFFICE_STAGE.spriteFootOffset.x}%`,
+    top: `${y * cellHeight + OFFICE_STAGE.spriteFootOffset.y}%`,
+  };
+}
+
+export function RetroVisualizer({
+  className = "",
+  selectedAgentId,
+  onSelectAgent,
+}: {
+  className?: string;
+  selectedAgentId?: string;
+  onSelectAgent?: (agentId: string) => void;
+}) {
+  const { agents, conferenceAgentId } = useAgentOS();
+  const activeSelection = selectedAgentId ?? conferenceAgentId;
+  const deskOccupancy = OFFICE_ROUTE_FLOW.reduce<Record<(typeof OFFICE_ROUTE_FLOW)[number], number>>(
+    (carry, desk) => {
+      carry[desk] = agents.filter((agent) => agent.desk === desk).length;
+      return carry;
+    },
+    {
+      "Waiting Desk": 0,
+      "On-Demand Desk": 0,
+      "Working Desk": 0,
+      "Reporting Desk": 0,
+    },
   );
-}
-
-function DeskSurface({ deskId }: { deskId: (typeof OFFICE_ROUTE_FLOW)[number] }) {
-  if (deskId === "Waiting Desk") {
-    return <WaitingDeskScene />;
-  }
-
-  if (deskId === "On-Demand Desk") {
-    return <OnDemandDeskScene />;
-  }
-
-  if (deskId === "Working Desk") {
-    return <WorkingDeskScene />;
-  }
-
-  return <ReportingDeskScene />;
-}
-
-export function RetroVisualizer({ className = "" }: { className?: string }) {
-  const { agents } = useAgentOS();
 
   return (
     <motion.section
       initial={{ opacity: 0, scale: 0.98 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ duration: 0.55, ease: "easeOut", delay: 0.1 }}
-      className={`panel-shell overflow-hidden rounded-[36px] p-4 ${className}`}
+      className={`pixel-window overflow-hidden p-3 sm:p-4 ${className}`}
     >
-      <div className="flex flex-col gap-3 pb-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-3 pb-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <p className="text-xs uppercase tracking-[0.35em] text-zinc-500">Retro Visualizer</p>
-          <h2 className="mt-2 text-2xl font-semibold text-white">Nintendo DS office floor</h2>
+          <p className="text-xs uppercase tracking-[0.35em] text-[#d8b36d]">Pixel Operations Stage</p>
+          <h2 className="mt-2 text-2xl font-semibold text-[#fff5d8]">Nintendo DS office floor</h2>
+          <p className="mt-2 text-sm text-[#c6b48a]">
+            Fixed scene composition, desk occupancy, and anchored operator labels.
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-[10px] uppercase tracking-[0.18em]">
           {OFFICE_ROUTE_FLOW.map((desk) => (
-            <span key={desk} className={`rounded-full px-2.5 py-1 ${routeLegendTone[desk]}`}>
+            <span
+              key={desk}
+              className={`font-pixel border-[2px] px-2.5 py-1 ${routeLegendTone[desk]}`}
+            >
               {desk}
             </span>
           ))}
         </div>
       </div>
 
-      <div className="relative aspect-square w-full overflow-hidden rounded-[28px] border border-black/25 bg-[#eadcc6] shadow-[inset_0_1px_0_rgba(255,255,255,0.55),0_24px_60px_rgba(0,0,0,0.28)]">
+      <div
+        className="pixel-stage relative w-full overflow-hidden"
+        style={{ aspectRatio: `${OFFICE_STAGE.width} / ${OFFICE_STAGE.height}` }}
+      >
         <div className="retro-floor absolute inset-0" />
         <div className="retro-grid absolute inset-0 opacity-80" />
+        <div className="stage-scanlines absolute inset-0" />
+
+        <div className="absolute inset-x-0 top-0 grid grid-cols-10">
+          {Array.from({ length: OFFICE_STAGE.columns }, (_, index) => (
+            <div
+              key={`wall-${index + 1}`}
+              className="relative h-14 border-b-[14px] border-b-[#b4aa95] bg-[#e8e0d2] shadow-[inset_0_-6px_0_#948a76]"
+            >
+              <div className="absolute inset-x-0 bottom-0 h-[4px] bg-[#847b68]/70" />
+            </div>
+          ))}
+        </div>
 
         <div className="absolute inset-0 grid grid-cols-10 grid-rows-10">
-          {Array.from({ length: 10 }, (_, index) => (
-            <GridItem
-              key={`wall-${index + 1}`}
-              x={index + 1}
-              y={1}
-              className="relative border-b-[14px] border-b-[#c0b8a8] bg-[#e6e2d8] shadow-[inset_0_-6px_0_#a89f8e]"
-              zIndex={110}
-            >
-              <div className="absolute inset-x-0 bottom-0 h-[4px] bg-[#8f8678]/70" />
-            </GridItem>
+          {OFFICE_SCENE_PROPS.map((prop) => (
+            <ScenePropElement key={prop.id} prop={prop} />
           ))}
-
-          {bookshelves.map((shelf) => (
-            <GridItem
-              key={`shelf-${shelf.x}`}
-              x={shelf.x}
-              y={shelf.y}
-              w={shelf.w}
-              className="self-end px-1 pt-1"
-              zIndex={115}
-            >
-              <div className="h-[68%] rounded-t-md bg-[#5d4037] shadow-[0_10px_0_rgba(80,52,44,0.35)]">
-                <div className="h-full rounded-t-md bg-[repeating-linear-gradient(to_bottom,#7b5a4d_0,#7b5a4d_3px,#5d4037_3px,#5d4037_11px)]" />
-              </div>
-            </GridItem>
-          ))}
-
-          <GridItem x={5} y={3} w={1} h={7} className="px-1 py-2" zIndex={60}>
-            <div className="h-full rounded-full border border-white/10 bg-[linear-gradient(180deg,rgba(255,248,232,0.45),rgba(225,211,187,0.28))] shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]" />
-          </GridItem>
-
-          <GridItem x={1} y={6} w={10} h={1} className="px-2 py-1" zIndex={60}>
-            <div className="h-full rounded-full border border-white/10 bg-[linear-gradient(90deg,rgba(255,248,232,0.45),rgba(225,211,187,0.28))] shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]" />
-          </GridItem>
 
           {OFFICE_DESK_LAYOUTS.map((desk) => (
             <GridItem
@@ -316,111 +428,119 @@ export function RetroVisualizer({ className = "" }: { className?: string }) {
               y={desk.y}
               w={desk.w}
               h={desk.h}
-              className="relative overflow-visible"
-              zIndex={desk.y * 10 + 18}
+              className="relative overflow-visible px-1 py-1"
+              zIndex={desk.y * 10 + 20}
             >
-              <DeskSurface deskId={desk.id} />
+              <DeskSurface desk={desk} occupancy={deskOccupancy[desk.id]} />
             </GridItem>
           ))}
         </div>
 
-        <div className="pointer-events-none absolute inset-x-5 top-4 flex justify-center">
-          <div className="font-pixel rounded-[14px] border border-[#897356]/65 bg-[#f0e7d5]/92 px-4 py-1.5 text-[9px] uppercase tracking-[0.18em] text-[#5c4c36] shadow-[0_5px_0_rgba(120,102,76,0.18)]">
-            {OFFICE_ROUTE_FLOW.map((desk, index) => (
-              <span key={desk}>
-                {desk}
-                {index < OFFICE_ROUTE_FLOW.length - 1 ? " -> " : ""}
-              </span>
-            ))}
+        <div className="pointer-events-none absolute inset-x-4 top-4 flex items-center justify-between gap-3">
+          <div className="font-pixel border-[2px] border-[#7d6230] bg-[#20150b]/90 px-3 py-2 text-[8px] uppercase tracking-[0.18em] text-[#ffe8af]">
+            Route: {OFFICE_ROUTE_FLOW.join(" -> ")}
+          </div>
+          <div className="font-pixel border-[2px] border-[#4d3a1c] bg-[#120d08]/90 px-3 py-2 text-[8px] uppercase tracking-[0.16em] text-[#d8c7a1]">
+            {OFFICE_STAGE.width}x{OFFICE_STAGE.height}
           </div>
         </div>
 
         <div className="absolute inset-0">
-          {agents.map((agent) => (
-            <motion.div
-              key={agent.id}
-              animate={{
-                left: `${agent.x * 10 + 5}%`,
-                top: `${agent.y * 10 + 7}%`,
-              }}
-              transition={{
-                type: "spring",
-                stiffness: 48,
-                damping: 16,
-              }}
-              style={{
-                zIndex: 320 + Math.round(agent.y * 10),
-              }}
-              className="absolute h-[11%] w-[11%] [transform:translate(-50%,-50%)]"
-            >
-              <div className="relative h-full w-full">
-                <div className="absolute bottom-[12%] left-1/2 h-2.5 w-8 -translate-x-1/2 rounded-full bg-black/30 blur-[1px]" />
+          {agents.map((agent) => {
+            const isSelected = agent.id === activeSelection;
+            const desk = OFFICE_DESKS[agent.desk];
+            const nameplateOffset = desk.nameplateOffset;
+            const bubbleOffset = desk.bubbleOffset;
 
-                {agent.status === "Working" || agent.status === "Cron" ? (
-                  <motion.div
-                    animate={{ rotate: [45, 405], y: [0, -2, 0] }}
-                    transition={{ duration: 1.8, repeat: Infinity, ease: "linear" }}
-                    className={`absolute left-1/2 top-0 h-3.5 w-3.5 -translate-x-1/2 rotate-45 rounded-[2px] border shadow-[0_0_12px_rgba(74,222,128,0.55)] ${
-                      agent.status === "Cron"
-                        ? "border-amber-100/70 bg-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.5)]"
-                        : "border-emerald-100/70 bg-emerald-400"
-                    }`}
-                  />
-                ) : null}
+            return (
+              <motion.button
+                key={agent.id}
+                type="button"
+                onClick={() => onSelectAgent?.(agent.id)}
+                animate={stagePosition(agent.x, agent.y)}
+                transition={{
+                  type: "spring",
+                  stiffness: 48,
+                  damping: 16,
+                }}
+                style={{
+                  zIndex: 320 + Math.round(agent.y * 10),
+                }}
+                className="absolute h-[11%] w-[11%] cursor-pointer [transform:translate(-50%,-50%)]"
+              >
+                <div className="relative h-full w-full">
+                  <div className="absolute bottom-[12%] left-1/2 h-3 w-9 -translate-x-1/2 rounded-full bg-black/35 blur-[1px]" />
 
-                <div
-                  className={`font-pixel absolute -top-4 left-1/2 -translate-x-1/2 rounded-full px-2 py-0.5 text-[8px] uppercase tracking-[0.14em] ${statusTone[agent.status]}`}
-                >
-                  {agent.status}
-                </div>
+                  {isSelected ? (
+                    <div className="absolute bottom-[10%] left-1/2 h-10 w-10 -translate-x-1/2 rounded-full border-2 border-[#fff0ae]/85 bg-[#fff0ae]/12 shadow-[0_0_16px_rgba(255,230,148,0.34)]" />
+                  ) : null}
 
-                <motion.div
-                  animate={
-                    agent.isMoving
-                      ? { y: [0, -4, 0], scale: [1, 1.04, 1] }
-                      : { y: 0, scale: 1 }
-                  }
-                  transition={
-                    agent.isMoving
-                      ? { duration: 0.7, repeat: Infinity, ease: "easeInOut" }
-                      : { duration: 0.2 }
-                  }
-                  className="flex h-full items-end justify-center"
-                >
-                  <Image
-                    src={getPokemonSpriteUrl(agent.pokemonId)}
-                    alt={`${agent.name} sprite`}
-                    width={64}
-                    height={64}
-                    unoptimized
-                    className="pixel-art h-[62px] w-[62px] object-contain sm:h-[70px] sm:w-[70px]"
-                  />
-                </motion.div>
+                  {agent.status === "Working" || agent.status === "Cron" ? (
+                    <motion.div
+                      animate={{ opacity: [0.4, 1, 0.4], scale: [0.92, 1.08, 0.92] }}
+                      transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
+                      className={`absolute left-[68%] top-[6%] h-3.5 w-3.5 rounded-full ${statusTone[agent.status].glow} shadow-[0_0_14px_rgba(255,255,255,0.22)]`}
+                    />
+                  ) : null}
 
-                <div
-                  className={`font-pixel absolute -bottom-3 left-1/2 -translate-x-1/2 rounded-full border px-2 py-0.5 text-[8px] uppercase tracking-[0.14em] shadow-[0_4px_10px_rgba(0,0,0,0.12)] ${agentDeskTone[agent.desk]}`}
-                >
-                  {agent.desk}
-                </div>
+                  {agent.id === conferenceAgentId ? (
+                    <div className="font-pixel absolute left-[10%] top-[6%] border border-[#73551f] bg-[#2f2010] px-1 py-0.5 text-[7px] uppercase tracking-[0.12em] text-[#ffe49e]">
+                      Lead
+                    </div>
+                  ) : null}
 
-                {agent.routeStop !== agent.desk ? (
-                  <div className="font-pixel absolute -bottom-6 left-1/2 -translate-x-1/2 rounded-full border border-[#cfbf9f]/80 bg-[#f5ecd7]/95 px-2 py-0.5 text-[8px] uppercase tracking-[0.14em] text-stone-700 shadow-[0_4px_10px_rgba(0,0,0,0.12)]">
-                    {agent.routeStop}
+                  {isSelected ? (
+                    <div
+                      className="font-pixel pointer-events-none absolute left-1/2 top-1/2 w-[12rem] border-[2px] border-[#5c4722] bg-[#fff0c4] px-3 py-2 text-left text-[8px] uppercase leading-4 tracking-[0.1em] text-[#4a3818] shadow-[0_8px_0_rgba(78,59,26,0.16)]"
+                      style={{
+                        transform: `translate(-50%, -50%) translate(${bubbleOffset.x}px, ${bubbleOffset.y}px)`,
+                      }}
+                    >
+                      {agent.activity}
+                    </div>
+                  ) : null}
+
+                  <div
+                    className={`font-pixel pointer-events-none absolute left-1/2 top-1/2 border px-2 py-1 text-[8px] uppercase tracking-[0.14em] shadow-[0_4px_0_rgba(0,0,0,0.18)] ${statusTone[agent.status].label}`}
+                    style={{
+                      transform: `translate(-50%, -50%) translate(${nameplateOffset.x}px, ${nameplateOffset.y}px)`,
+                    }}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <span className={`h-2 w-2 ${statusTone[agent.status].glow}`} />
+                      <span>{agent.name}</span>
+                    </div>
                   </div>
-                ) : null}
-              </div>
-            </motion.div>
-          ))}
+
+                  <motion.div
+                    animate={
+                      agent.isMoving
+                        ? { y: [0, -4, 0], scale: [1, 1.04, 1] }
+                        : { y: 0, scale: 1 }
+                    }
+                    transition={
+                      agent.isMoving
+                        ? { duration: 0.7, repeat: Infinity, ease: "easeInOut" }
+                        : { duration: 0.2 }
+                    }
+                    className="flex h-full items-end justify-center"
+                  >
+                    <Image
+                      src={getPokemonSpriteUrl(agent.pokemonId)}
+                      alt={`${agent.name} sprite`}
+                      width={64}
+                      height={64}
+                      unoptimized
+                      className="pixel-art h-[62px] w-[62px] object-contain sm:h-[70px] sm:w-[70px]"
+                    />
+                  </motion.div>
+                </div>
+              </motion.button>
+            );
+          })}
         </div>
 
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              "linear-gradient(160deg, rgba(57,91,129,0.05), rgba(245,158,11,0.06), rgba(110,58,145,0.05))",
-            mixBlendMode: "overlay",
-          }}
-        />
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(255,255,255,0.16),transparent_38%),linear-gradient(180deg,rgba(20,10,4,0),rgba(20,10,4,0.08)_80%,rgba(20,10,4,0.2))]" />
       </div>
     </motion.section>
   );

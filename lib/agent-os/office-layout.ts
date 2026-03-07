@@ -3,6 +3,11 @@ export type Point = {
   y: number;
 };
 
+export type Offset = {
+  x: number;
+  y: number;
+};
+
 export type DeskBounds = {
   xMin: number;
   xMax: number;
@@ -18,22 +23,66 @@ export type DeskAssignment =
 
 export type RouteStop = DeskAssignment | "Coffee Station" | "Water Station" | "Plant Walk";
 
+export type DeskVariant = "lounge" | "dispatch" | "work-pods" | "reporting";
+
+export type RelativeAnchor = {
+  x: number;
+  y: number;
+  align?: "center" | "left" | "right";
+};
+
 export type DeskLayout = {
   id: DeskAssignment;
   label: DeskAssignment;
   note: string;
+  variant: DeskVariant;
   x: number;
   y: number;
   w: number;
   h: number;
   accent: string;
+  summaryTone: "amber" | "sky" | "emerald" | "violet";
   stations: Point[];
+  plaque: RelativeAnchor;
+  nameplateOffset: Offset;
+  bubbleOffset: Offset;
 };
 
 type RouteStopLayout = {
   label: RouteStop;
   desk: DeskAssignment;
   stations: Point[];
+};
+
+export type ScenePropKind =
+  | "bookshelf"
+  | "runner-vertical"
+  | "runner-horizontal"
+  | "planter"
+  | "memo-board"
+  | "signal-lamp"
+  | "server-tower";
+
+export type SceneProp = {
+  id: string;
+  kind: ScenePropKind;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  zIndex: number;
+  tone?: "neutral" | "amber" | "sky" | "emerald" | "violet";
+  label?: string;
+};
+
+export type StageManifest = {
+  width: number;
+  height: number;
+  columns: number;
+  rows: number;
+  spriteFootOffset: Offset;
+  defaultNameplateOffset: Offset;
+  defaultBubbleOffset: Offset;
 };
 
 function makeDeskStations(x: number, y: number, w: number, h: number): Point[] {
@@ -50,54 +99,143 @@ function makeDeskStations(x: number, y: number, w: number, h: number): Point[] {
   ];
 }
 
+export const OFFICE_STAGE: StageManifest = {
+  width: 1280,
+  height: 720,
+  columns: 10,
+  rows: 10,
+  spriteFootOffset: { x: 5, y: 7 },
+  defaultNameplateOffset: { x: 0, y: -20 },
+  defaultBubbleOffset: { x: 20, y: -86 },
+};
+
 export const OFFICE_DESKS: Record<DeskAssignment, DeskLayout> = {
   "Waiting Desk": {
     id: "Waiting Desk",
     label: "Waiting Desk",
     note: "Standby lounge with coffee, water, and plant patrols.",
+    variant: "lounge",
     x: 1,
     y: 7,
     w: 4,
     h: 3,
-    accent: "#f59e0b",
+    accent: "#f3c86d",
+    summaryTone: "amber",
     stations: makeDeskStations(1, 7, 4, 3),
+    plaque: { x: 50, y: 90, align: "center" },
+    nameplateOffset: { x: 0, y: -16 },
+    bubbleOffset: { x: 24, y: -86 },
   },
   "Working Desk": {
     id: "Working Desk",
     label: "Working Desk",
     note: "Execution stations for active cron and assigned jobs.",
+    variant: "work-pods",
     x: 6,
     y: 3,
     w: 4,
     h: 3,
-    accent: "#34d399",
+    accent: "#78d7a0",
+    summaryTone: "emerald",
     stations: makeDeskStations(6, 3, 4, 3),
+    plaque: { x: 50, y: 8, align: "center" },
+    nameplateOffset: { x: 0, y: -24 },
+    bubbleOffset: { x: 18, y: -92 },
   },
   "On-Demand Desk": {
     id: "On-Demand Desk",
     label: "On-Demand Desk",
     note: "Queue-up lane for the main orchestrator handoff.",
+    variant: "dispatch",
     x: 1,
     y: 3,
     w: 4,
     h: 3,
-    accent: "#38bdf8",
+    accent: "#7fd3f3",
+    summaryTone: "sky",
     stations: makeDeskStations(1, 3, 4, 3),
+    plaque: { x: 50, y: 10, align: "center" },
+    nameplateOffset: { x: 0, y: -22 },
+    bubbleOffset: { x: 16, y: -82 },
   },
   "Reporting Desk": {
     id: "Reporting Desk",
     label: "Reporting Desk",
     note: "Return lane for summaries and chat reports.",
+    variant: "reporting",
     x: 6,
     y: 7,
     w: 4,
     h: 3,
-    accent: "#c084fc",
+    accent: "#d9a4ef",
+    summaryTone: "violet",
     stations: makeDeskStations(6, 7, 4, 3),
+    plaque: { x: 50, y: 90, align: "center" },
+    nameplateOffset: { x: 0, y: -16 },
+    bubbleOffset: { x: 22, y: -86 },
   },
 };
 
 export const OFFICE_DESK_LAYOUTS = Object.values(OFFICE_DESKS);
+
+export const OFFICE_SCENE_PROPS: SceneProp[] = [
+  { id: "shelf-west", kind: "bookshelf", x: 1, y: 1, w: 3, h: 1, zIndex: 115 },
+  { id: "shelf-center", kind: "bookshelf", x: 4, y: 1, w: 3, h: 1, zIndex: 115 },
+  { id: "shelf-east", kind: "bookshelf", x: 7, y: 1, w: 3, h: 1, zIndex: 115 },
+  { id: "runner-vertical", kind: "runner-vertical", x: 5, y: 3, w: 1, h: 7, zIndex: 60 },
+  { id: "runner-horizontal", kind: "runner-horizontal", x: 1, y: 6, w: 10, h: 1, zIndex: 60 },
+  {
+    id: "dispatch-board",
+    kind: "memo-board",
+    x: 9,
+    y: 2,
+    w: 1,
+    h: 2,
+    zIndex: 118,
+    tone: "violet",
+    label: "Memo",
+  },
+  {
+    id: "signal-lamp",
+    kind: "signal-lamp",
+    x: 5,
+    y: 2,
+    w: 1,
+    h: 1,
+    zIndex: 118,
+    tone: "sky",
+  },
+  {
+    id: "server-tower",
+    kind: "server-tower",
+    x: 10,
+    y: 2,
+    w: 1,
+    h: 2,
+    zIndex: 114,
+    tone: "neutral",
+  },
+  {
+    id: "planter-west",
+    kind: "planter",
+    x: 1,
+    y: 10,
+    w: 1,
+    h: 1,
+    zIndex: 118,
+    tone: "emerald",
+  },
+  {
+    id: "planter-east",
+    kind: "planter",
+    x: 10,
+    y: 10,
+    w: 1,
+    h: 1,
+    zIndex: 118,
+    tone: "emerald",
+  },
+];
 
 export const OFFICE_ROUTE_STOPS: Record<RouteStop, RouteStopLayout> = {
   "Waiting Desk": {

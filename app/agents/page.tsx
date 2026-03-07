@@ -1,24 +1,42 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { AgentList } from "@/components/agent-os/agent-list";
 import { MetricCard } from "@/components/agent-os/metric-card";
+import { OperationsHud } from "@/components/agent-os/operations-hud";
 import { PageIntro } from "@/components/agent-os/page-intro";
 import { RetroVisualizer } from "@/components/agent-os/retro-visualizer";
 import { useAgentOS } from "@/lib/store";
 
 export default function AgentsPage() {
-  const { agents } = useAgentOS();
+  const { agents, conferenceAgentId } = useAgentOS();
+  const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
 
   const workingCount = agents.filter((agent) => agent.status === "Working").length;
   const cronCount = agents.filter((agent) => agent.status === "Cron").length;
   const idleCount = agents.filter((agent) => agent.status === "Idle").length;
+
+  useEffect(() => {
+    if (!agents.length) {
+      return;
+    }
+
+    const nextSelectedAgentId =
+      selectedAgentId && agents.some((agent) => agent.id === selectedAgentId)
+        ? selectedAgentId
+        : conferenceAgentId;
+
+    if (nextSelectedAgentId !== selectedAgentId) {
+      setSelectedAgentId(nextSelectedAgentId);
+    }
+  }, [agents, conferenceAgentId, selectedAgentId]);
 
   return (
     <div className="space-y-4">
       <PageIntro
         eyebrow="Agents"
         title="Roster and room movement"
-        description="Review the operator roster, model assignments, and the office-floor simulator in one place. Agents now route between Waiting Desk, On-Demand Desk, Working Desk, and Reporting Desk instead of drifting through random tiles."
+        description="Review the operator roster, model assignments, and the office-floor simulator in one place. The room now behaves like a scene-driven operations stage with focused agent selection, anchored labels, and live dispatch HUD context."
         meta={`${agents.length} operators visible`}
       />
 
@@ -43,35 +61,17 @@ export default function AgentsPage() {
       </section>
 
       <div className="grid gap-4 xl:grid-cols-12">
-        <RetroVisualizer className="xl:col-span-8" />
+        <RetroVisualizer
+          className="xl:col-span-8"
+          selectedAgentId={selectedAgentId ?? undefined}
+          onSelectAgent={setSelectedAgentId}
+        />
 
-        <section className="panel-shell rounded-[32px] p-5 xl:col-span-4">
-          <p className="text-xs uppercase tracking-[0.35em] text-zinc-500">Movement Rules</p>
-          <h2 className="mt-2 text-2xl font-semibold text-white">Readable by state</h2>
-          <div className="mt-5 space-y-3">
-            <div className="rounded-[24px] border border-white/8 bg-black/20 p-4">
-              <p className="text-sm font-semibold text-white">Waiting loop</p>
-              <p className="mt-2 text-sm leading-6 text-zinc-400">
-                Waiting Desk is now the home base. Idle agents stage there, then branch to coffee,
-                water, plant patrols, or the On-Demand Desk when the orchestrator needs them.
-              </p>
-            </div>
-            <div className="rounded-[24px] border border-white/8 bg-black/20 p-4">
-              <p className="text-sm font-semibold text-white">Work handoff loop</p>
-              <p className="mt-2 text-sm leading-6 text-zinc-400">
-                Active agents cycle through On-Demand Desk, Working Desk, and Reporting Desk so
-                the room reads like a real dispatch-to-completion route.
-              </p>
-            </div>
-            <div className="rounded-[24px] border border-white/8 bg-black/20 p-4">
-              <p className="text-sm font-semibold text-white">Unique sprites</p>
-              <p className="mt-2 text-sm leading-6 text-zinc-400">
-                Sprite assignment is now collision-aware, so agents stop sharing the same Pokemon
-                art until the pool is actually exhausted.
-              </p>
-            </div>
-          </div>
-        </section>
+        <OperationsHud
+          className="xl:col-span-4"
+          selectedAgentId={selectedAgentId}
+          onSelectAgent={setSelectedAgentId}
+        />
       </div>
 
       <AgentList />

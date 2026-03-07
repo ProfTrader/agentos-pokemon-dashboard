@@ -48,6 +48,7 @@ export type {
 export { MODEL_OPTIONS, getPokemonSpriteUrl } from "@/lib/agent-os/catalog";
 
 type AgentOSContextValue = {
+  conferenceAgentId: string;
   agents: Agent[];
   chatMessages: ChatMessage[];
   cronJobs: CronJob[];
@@ -555,6 +556,7 @@ export function AgentOSProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo(
     () => ({
+      conferenceAgentId: snapshot.conferenceAgentId,
       agents,
       chatMessages: snapshot.chatMessages,
       cronJobs: snapshot.cronJobs,
@@ -572,6 +574,7 @@ export function AgentOSProvider({ children }: { children: React.ReactNode }) {
       refresh: async () => refresh(),
     }),
     [
+      snapshot.conferenceAgentId,
       agents,
       snapshot.chatMessages,
       snapshot.cronJobs,
