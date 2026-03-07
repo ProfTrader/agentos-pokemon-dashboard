@@ -2,7 +2,7 @@ import "server-only";
 
 import {
   MODEL_OPTIONS,
-  buildAgentPresentation,
+  buildAgentPresentations,
 } from "@/lib/agent-os/catalog";
 import { getMockDashboardSnapshot } from "@/lib/agent-os/mock-server";
 import { pickFallbackModel } from "@/lib/agent-os/mock-snapshot";
@@ -944,9 +944,10 @@ async function fetchLiveDashboardSnapshot(config: GatewayConfig): Promise<Dashbo
     mainSession: rows.find((row) => row.kind === "main"),
     sessions: rows,
   }));
+  const presentations = buildAgentPresentations(bundles.map((bundle) => bundle.agentId));
 
   const provisionalAgents = bundles.map((bundle, index) => {
-    const presentation = buildAgentPresentation(bundle.agentId, index);
+    const presentation = presentations[index];
     return {
       ...presentation,
       status: "Idle" as AgentStatus,

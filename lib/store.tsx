@@ -8,6 +8,14 @@ import {
   useMemo,
   useState,
 } from "react";
+import {
+  OFFICE_DESKS,
+  OFFICE_ROUTE_STOPS,
+  getDeskMovementBounds,
+  type DeskAssignment,
+  type Point,
+  type RouteStop,
+} from "@/lib/agent-os/office-layout";
 import { MODEL_OPTIONS, getPokemonSpriteUrl } from "@/lib/agent-os/catalog";
 import { createInitialMockSnapshot, makeMessageId } from "@/lib/agent-os/mock-snapshot";
 import type {
@@ -61,68 +69,6 @@ type AgentOSContextValue = {
   refresh: () => Promise<void>;
 };
 
-type Point = {
-  x: number;
-  y: number;
-};
-
-const DESK_STATIONS: Point[] = [
-  { x: 2.4, y: 5.4 },
-  { x: 3.2, y: 5.4 },
-  { x: 8.8, y: 5.4 },
-  { x: 9.6, y: 5.4 },
-  { x: 2.4, y: 9.1 },
-  { x: 3.2, y: 9.1 },
-  { x: 8.8, y: 9.1 },
-  { x: 9.6, y: 9.1 },
-];
-
-const CRON_STATIONS: Point[] = [
-  { x: 1.9, y: 5.8 },
-  { x: 9.1, y: 5.8 },
-  { x: 1.9, y: 8.7 },
-  { x: 9.1, y: 8.7 },
-];
-
-const LEAD_COMMAND_STATIONS: Point[] = [
-  { x: 5.5, y: 5.3 },
-  { x: 5.5, y: 6.2 },
-  { x: 4.6, y: 5.75 },
-  { x: 6.4, y: 5.75 },
-];
-
-const blockedTiles = new Set([
-  "8,1",
-  "1,3",
-  "2,3",
-  "7,3",
-  "8,3",
-  "3,4",
-  "4,4",
-  "5,4",
-  "6,4",
-  "3,5",
-  "4,5",
-  "5,5",
-  "6,5",
-  "1,7",
-  "2,7",
-  "7,7",
-  "8,7",
-  "0,9",
-  "9,9",
-]);
-
-const walkableTiles = Array.from({ length: 10 }).flatMap((_, y) =>
-  Array.from({ length: 10 }).flatMap((__, x) => {
-    if (y === 0 || blockedTiles.has(`${x},${y}`)) {
-      return [];
-    }
-
-    return [{ x, y }];
-  }),
-);
-
 const spawnTiles: Point[] = [
   { x: 1.4, y: 2.2 },
   { x: 8.2, y: 2.2 },
@@ -136,6 +82,35 @@ const spawnTiles: Point[] = [
 
 const initialSnapshot = createInitialMockSnapshot();
 const AgentOSContext = createContext<AgentOSContextValue | null>(null);
+const DEFAULT_DESK: DeskAssignment = "Waiting Desk";
+const DEFAULT_ROUTE_STOP: RouteStop = "Waiting Desk";
+const ACTIVE_ROUTE: RouteStop[] = [
+  "On-Demand Desk",
+  "Working Desk",
+  "Working Desk",
+  "Reporting Desk",
+  "On-Demand Desk",
+];
+const LEAD_ROUTE: RouteStop[] = [
+  "On-Demand Desk",
+  "On-Demand Desk",
+  "Reporting Desk",
+  "Working Desk",
+];
+const STANDBY_ROUTE: RouteStop[] = [
+  "Waiting Desk",
+  "On-Demand Desk",
+  "Waiting Desk",
+  "Coffee Station",
+  "Plant Walk",
+];
+const WAITING_ROUTE: RouteStop[] = [
+  "Waiting Desk",
+  "Coffee Station",
+  "Waiting Desk",
+  "Water Station",
+  "Plant Walk",
+];
 
 function assignSpawnTile(index: number) {
   return spawnTiles[index % spawnTiles.length];
@@ -152,6 +127,9 @@ function hydrateAgents(records: AgentRecord[]): Agent[] {
       targetX: spawn.x,
       targetY: spawn.y,
       isMoving: false,
+      desk: DEFAULT_DESK,
+      routeStop: DEFAULT_ROUTE_STOP,
+      activity: "Standing by at the waiting desk.",
     };
   });
 }
@@ -168,98 +146,160 @@ function reconcileAgents(currentAgents: Agent[], nextRecords: AgentRecord[]) {
       targetX: current?.targetX ?? spawn.x,
       targetY: current?.targetY ?? spawn.y,
       isMoving: current?.isMoving ?? false,
+      desk: current?.desk ?? DEFAULT_DESK,
+      routeStop: current?.routeStop ?? DEFAULT_ROUTE_STOP,
+      activity: current?.activity ?? "Standing by at the waiting desk.",
     };
   });
 }
 
-function pickRandomTile(current: Pick<Agent, "id" | "x" | "y">, agents: Agent[]) {
-  const occupiedTiles = new Set(
-    agents
-      .filter((agent) => agent.id !== current.id)
-      .map((agent) => `${agent.targetX},${agent.targetY}`),
-  );
-
-  let nextTile = walkableTiles[Math.floor(Math.random() * walkableTiles.length)];
-  let attempts = 0;
-
-  while (
-    attempts < 32 &&
-    (occupiedTiles.has(`${nextTile.x},${nextTile.y}`) ||
-      (nextTile.x === current.x && nextTile.y === current.y))
-  ) {
-    nextTile = walkableTiles[Math.floor(Math.random() * walkableTiles.length)];
-    attempts += 1;
-  }
-
-  return nextTile;
+function clamp(value: number, minimum: number, maximum: number) {
+  return Math.min(Math.max(value, minimum), maximum);
 }
 
-function pickStation(
-  stations: Point[],
-  occupiedTiles: Set<string>,
-  fallback: Point,
-  preferredIndex = 0,
-) {
-  const normalizedIndex = preferredIndex % stations.length;
-  const orderedStations = [
-    stations[normalizedIndex],
-    ...stations.filter((_, index) => index !== normalizedIndex),
-  ];
+function constrainPointToDesk(point: Point, deskId: DeskAssignment): Point {
+  const bounds = getDeskMovementBounds(deskId);
 
-  return (
-    orderedStations.find((station) => !occupiedTiles.has(`${station.x},${station.y}`)) ?? fallback
-  );
+  return {
+    x: clamp(point.x, bounds.xMin, bounds.xMax),
+    y: clamp(point.y, bounds.yMin, bounds.yMax),
+  };
 }
 
-function resolveTargetForStatus(agent: Agent, agents: Agent[], conferenceAgentId: string) {
-  const occupiedTargets = new Set(
-    agents
-      .filter((peer) => peer.id !== agent.id)
-      .map((peer) => `${peer.targetX},${peer.targetY}`),
-  );
-  const agentIndex = agents.findIndex((candidate) => candidate.id === agent.id);
+function resolveOverflowPoint(
+  base: Point,
+  overflowIndex: number,
+  deskId: DeskAssignment,
+): Point {
+  const bounds = getDeskMovementBounds(deskId);
+  const ring = Math.floor(overflowIndex / 4) + 1;
+  const direction = overflowIndex % 4;
+  const distance = 0.22 * ring;
+  const offset =
+    direction === 0
+      ? { x: distance, y: 0 }
+      : direction === 1
+        ? { x: -distance, y: 0 }
+        : direction === 2
+          ? { x: 0, y: distance }
+          : { x: 0, y: -distance };
 
+  return {
+    x: clamp(base.x + offset.x, bounds.xMin, bounds.xMax),
+    y: clamp(base.y + offset.y, bounds.yMin, bounds.yMax),
+  };
+}
+
+function getDirectiveActivity(
+  agent: AgentRecord,
+  stop: RouteStop,
+  conferenceAgentId: string,
+): string {
   if (agent.id === conferenceAgentId) {
-    const leadStationIndex =
-      agent.status === "Cron"
-        ? 1
-        : agent.status === "Working"
-          ? 0
-          : Math.floor(Math.random() * LEAD_COMMAND_STATIONS.length);
+    if (stop === "On-Demand Desk") {
+      return "Dispatching the next assignment.";
+    }
 
-    return pickStation(
-      LEAD_COMMAND_STATIONS,
-      occupiedTargets,
-      LEAD_COMMAND_STATIONS[0],
-      leadStationIndex,
-    );
+    if (stop === "Reporting Desk") {
+      return "Receiving completions and reporting back to chat.";
+    }
+
+    if (stop === "Working Desk") {
+      return "Reviewing the active work lane.";
+    }
   }
 
-  if (agent.status === "Working") {
-    return pickStation(
-      DESK_STATIONS,
-      occupiedTargets,
-      DESK_STATIONS[agentIndex % DESK_STATIONS.length],
-      agentIndex,
-    );
+  if (stop === "Working Desk") {
+    return agent.status === "Cron"
+      ? "Executing a cron-driven work block."
+      : "Working the current assignment.";
   }
 
-  if (agent.status === "Cron") {
-    return pickStation(
-      CRON_STATIONS,
-      occupiedTargets,
-      CRON_STATIONS[agentIndex % CRON_STATIONS.length],
-      agentIndex,
-    );
+  if (stop === "On-Demand Desk") {
+    return agent.status === "Idle"
+      ? "Queued for the orchestrator handoff."
+      : "Collecting the next routed task.";
   }
 
-  return pickRandomTile(agent, agents);
+  if (stop === "Reporting Desk") {
+    return "Reporting the completed task back to chat.";
+  }
+
+  if (stop === "Coffee Station") {
+    return "Coffee run from the waiting desk lane.";
+  }
+
+  if (stop === "Water Station") {
+    return "Water break before the next handoff.";
+  }
+
+  if (stop === "Plant Walk") {
+    return "Short patrol near the plants.";
+  }
+
+  return "Holding at the waiting desk.";
 }
 
-function buildStatusSignature(snapshot: DashboardSnapshot) {
-  return snapshot.agents
-    .map((agent) => `${agent.id}:${agent.status}:${agent.model}`)
-    .join("|");
+function pickRouteStop(sequence: RouteStop[], routeTick: number, offset: number) {
+  return sequence[(routeTick + offset) % sequence.length];
+}
+
+function buildStandbyAgentSet(agents: AgentRecord[], conferenceAgentId: string, queue: QueueLane[]) {
+  const idleAgents = agents.filter(
+    (agent) => agent.status === "Idle" && agent.id !== conferenceAgentId,
+  );
+
+  if (idleAgents.length === 0) {
+    return new Set<string>();
+  }
+
+  const totalQueueDepth = queue.reduce((sum, lane) => sum + lane.depth, 0);
+  const activeAgents = agents.filter((agent) => agent.status !== "Idle").length;
+  const standbySeats = Math.max(
+    1,
+    Math.min(
+      OFFICE_DESKS["On-Demand Desk"].stations.length - 1,
+      Math.ceil(Math.max(totalQueueDepth, activeAgents) / 3),
+    ),
+  );
+
+  return new Set(idleAgents.slice(0, standbySeats).map((agent) => agent.id));
+}
+
+function resolveRouteDirective(input: {
+  agent: AgentRecord;
+  agentIndex: number;
+  conferenceAgentId: string;
+  routeTick: number;
+  standbyAgents: Set<string>;
+}) {
+  const { agent, agentIndex, conferenceAgentId, routeTick, standbyAgents } = input;
+
+  const stop =
+    agent.id === conferenceAgentId
+      ? pickRouteStop(LEAD_ROUTE, routeTick, agentIndex)
+      : agent.status === "Working" || agent.status === "Cron"
+        ? pickRouteStop(ACTIVE_ROUTE, routeTick, agentIndex)
+        : standbyAgents.has(agent.id)
+          ? pickRouteStop(STANDBY_ROUTE, routeTick, agentIndex)
+          : pickRouteStop(WAITING_ROUTE, routeTick, agentIndex);
+
+  return {
+    desk: OFFICE_ROUTE_STOPS[stop].desk,
+    routeStop: stop,
+    activity: getDirectiveActivity(agent, stop, conferenceAgentId),
+  };
+}
+
+function resolveTargetForRoute(stop: RouteStop, seatIndex: number) {
+  const layout = OFFICE_ROUTE_STOPS[stop];
+  const stations = layout.stations;
+  const baseStation = stations[seatIndex % stations.length];
+  const overflowIndex = Math.floor(seatIndex / stations.length);
+
+  return overflowIndex === 0
+    ? constrainPointToDesk(baseStation, layout.desk)
+    : resolveOverflowPoint(baseStation, overflowIndex - 1, layout.desk);
 }
 
 async function postJson<T>(url: string, body: Record<string, unknown>) {
@@ -291,6 +331,7 @@ export function AgentOSProvider({ children }: { children: React.ReactNode }) {
   const [agents, setAgents] = useState<Agent[]>(() => hydrateAgents(initialSnapshot.agents));
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [routeTick, setRouteTick] = useState(0);
 
   const applySnapshot = useCallback((nextSnapshot: DashboardSnapshot) => {
     setSnapshot(nextSnapshot);
@@ -342,57 +383,82 @@ export function AgentOSProvider({ children }: { children: React.ReactNode }) {
     };
   }, [refresh, snapshot.gateway.pollMs]);
 
-  const statusSignature = useMemo(() => buildStatusSignature(snapshot), [snapshot]);
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setRouteTick((current) => current + 1);
+    }, 2600);
+
+    return () => {
+      window.clearInterval(interval);
+    };
+  }, []);
 
   useEffect(() => {
-    const clearMovement = () => {
+    const standbyAgents = buildStandbyAgentSet(
+      snapshot.agents,
+      snapshot.conferenceAgentId,
+      snapshot.queue,
+    );
+    const seatUsage = new Map<RouteStop, number>();
+
+    const plannedRoutes = new Map(
+      snapshot.agents.map((agent, agentIndex) => {
+        const directive = resolveRouteDirective({
+          agent,
+          agentIndex,
+          conferenceAgentId: snapshot.conferenceAgentId,
+          routeTick,
+          standbyAgents,
+        });
+        const seatIndex = seatUsage.get(directive.routeStop) ?? 0;
+        seatUsage.set(directive.routeStop, seatIndex + 1);
+
+        return [
+          agent.id,
+          {
+            ...directive,
+            target: resolveTargetForRoute(directive.routeStop, seatIndex),
+          },
+        ] as const;
+      }),
+    );
+
+    setAgents((currentAgents) =>
+      snapshot.agents.map((record, index) => {
+        const current = currentAgents.find((agent) => agent.id === record.id);
+        const spawn = assignSpawnTile(index);
+        const plan = plannedRoutes.get(record.id);
+        const target = plan?.target ?? current ?? spawn;
+        const nextX = target.x;
+        const nextY = target.y;
+
+        return {
+          ...record,
+          x: nextX,
+          y: nextY,
+          targetX: nextX,
+          targetY: nextY,
+          isMoving: current ? current.x !== nextX || current.y !== nextY : true,
+          desk: plan?.desk ?? current?.desk ?? DEFAULT_DESK,
+          routeStop: plan?.routeStop ?? current?.routeStop ?? DEFAULT_ROUTE_STOP,
+          activity: plan?.activity ?? current?.activity ?? "Holding at the waiting desk.",
+        };
+      }),
+    );
+
+    const clearMovementTimer = window.setTimeout(() => {
       setAgents((currentAgents) =>
         currentAgents.map((agent) => ({
           ...agent,
           isMoving: false,
         })),
       );
-    };
-
-    const moveAgents = () => {
-      setAgents((currentAgents) =>
-        currentAgents.map((agent) => {
-          if (agent.status === "Idle" && Math.random() < 0.3) {
-            return {
-              ...agent,
-              isMoving: false,
-            };
-          }
-
-          const nextTile = resolveTargetForStatus(
-            agent,
-            currentAgents,
-            snapshot.conferenceAgentId,
-          );
-          const didMove = agent.x !== nextTile.x || agent.y !== nextTile.y;
-
-          return {
-            ...agent,
-            x: nextTile.x,
-            y: nextTile.y,
-            targetX: nextTile.x,
-            targetY: nextTile.y,
-            isMoving: didMove,
-          };
-        }),
-      );
-
-      window.setTimeout(clearMovement, 2200);
-    };
-
-    const kickoff = window.setTimeout(moveAgents, 120);
-    const interval = window.setInterval(moveAgents, 3600);
+    }, 1600);
 
     return () => {
-      window.clearTimeout(kickoff);
-      window.clearInterval(interval);
+      window.clearTimeout(clearMovementTimer);
     };
-  }, [snapshot.conferenceAgentId, statusSignature]);
+  }, [routeTick, snapshot.agents, snapshot.conferenceAgentId, snapshot.queue]);
 
   const updateAgentModel = useCallback(
     async (agentId: string, model: string) => {

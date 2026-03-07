@@ -18,7 +18,7 @@ export default function AgentsPage() {
       <PageIntro
         eyebrow="Agents"
         title="Roster and room movement"
-        description="Review the operator roster, model assignments, and the office-floor movement logic in one place. Working agents route to desks, cron agents dock to automation stations, and the lead agent moves through the center command desk."
+        description="Review the operator roster, model assignments, and the office-floor simulator in one place. Agents now route between Waiting Desk, On-Demand Desk, Working Desk, and Reporting Desk instead of drifting through random tiles."
         meta={`${agents.length} operators visible`}
       />
 
@@ -26,19 +26,19 @@ export default function AgentsPage() {
         <MetricCard
           label="Working"
           value={`${workingCount}`}
-          note="Agents routed to desks when active on tasks."
+          note="Active work routes through the On-Demand, Working, and Reporting desks."
           tone="emerald"
         />
         <MetricCard
           label="Cron"
           value={`${cronCount}`}
-          note="Agents pinned to automation stations while jobs run."
+          note="Cron operators use the same work loop while their jobs are executing."
           tone="amber"
         />
         <MetricCard
           label="Idle"
           value={`${idleCount}`}
-          note="Only idle agents continue to roam inside the room."
+          note="Idle agents hold the Waiting Desk and rotate through coffee, water, plant, and handoff stops."
         />
       </section>
 
@@ -50,21 +50,24 @@ export default function AgentsPage() {
           <h2 className="mt-2 text-2xl font-semibold text-white">Readable by state</h2>
           <div className="mt-5 space-y-3">
             <div className="rounded-[24px] border border-white/8 bg-black/20 p-4">
-              <p className="text-sm font-semibold text-white">Desk routing</p>
+              <p className="text-sm font-semibold text-white">Waiting loop</p>
               <p className="mt-2 text-sm leading-6 text-zinc-400">
-                Working agents snap to visible desk stations so task ownership reads cleanly.
+                Waiting Desk is now the home base. Idle agents stage there, then branch to coffee,
+                water, plant patrols, or the On-Demand Desk when the orchestrator needs them.
               </p>
             </div>
             <div className="rounded-[24px] border border-white/8 bg-black/20 p-4">
-              <p className="text-sm font-semibold text-white">Lead command path</p>
+              <p className="text-sm font-semibold text-white">Work handoff loop</p>
               <p className="mt-2 text-sm leading-6 text-zinc-400">
-                The main agent moves between labeled center-desk waypoints instead of random tiles.
+                Active agents cycle through On-Demand Desk, Working Desk, and Reporting Desk so
+                the room reads like a real dispatch-to-completion route.
               </p>
             </div>
             <div className="rounded-[24px] border border-white/8 bg-black/20 p-4">
-              <p className="text-sm font-semibold text-white">Sprite priority</p>
+              <p className="text-sm font-semibold text-white">Unique sprites</p>
               <p className="mt-2 text-sm leading-6 text-zinc-400">
-                Agent sprites stay above desks, chairs, and room assets so no one disappears under scenery.
+                Sprite assignment is now collision-aware, so agents stop sharing the same Pokemon
+                art until the pool is actually exhausted.
               </p>
             </div>
           </div>

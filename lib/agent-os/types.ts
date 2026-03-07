@@ -1,3 +1,5 @@
+import type { DeskAssignment, RouteStop } from "@/lib/agent-os/office-layout";
+
 export type AgentStatus = "Working" | "Idle" | "Cron";
 export type ChatTab = "Conference" | "Direct" | "Cron Logs";
 export type DataSourceMode = "mock" | "live";
@@ -20,6 +22,9 @@ export type Agent = AgentRecord & {
   targetX: number;
   targetY: number;
   isMoving: boolean;
+  desk: DeskAssignment;
+  routeStop: RouteStop;
+  activity: string;
 };
 
 export type ChatMessage = {

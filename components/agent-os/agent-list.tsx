@@ -39,6 +39,7 @@ export function AgentList({ className = "" }: { className?: string }) {
               <th className="px-3 py-3 font-medium">Agent</th>
               <th className="px-3 py-3 font-medium">Role</th>
               <th className="px-3 py-3 font-medium">Status</th>
+              <th className="px-3 py-3 font-medium">Desk Route</th>
               <th className="px-3 py-3 font-medium">Main Session</th>
               <th className="px-3 py-3 font-medium">Model</th>
               <th className="px-3 py-3 font-medium">Last Active</th>
@@ -83,6 +84,15 @@ export function AgentList({ className = "" }: { className?: string }) {
                     >
                       {agent.status}
                     </span>
+                  </td>
+                  <td className="px-3 py-4">
+                    <div>
+                      <p className="font-medium text-white">{agent.desk}</p>
+                      <p className="text-xs text-zinc-500">
+                        {agent.routeStop !== agent.desk ? `${agent.routeStop} / ` : ""}
+                        {agent.activity}
+                      </p>
+                    </div>
                   </td>
                   <td className="px-3 py-4">
                     {mainSession ? (

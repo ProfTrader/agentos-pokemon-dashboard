@@ -1,7 +1,7 @@
 import {
   MODEL_OPTIONS,
   MOCK_AGENT_FIXTURES,
-  buildAgentPresentation,
+  buildAgentPresentations,
 } from "@/lib/agent-os/catalog";
 import type {
   AgentRecord,
@@ -394,6 +394,7 @@ function decorateSnapshot(snapshot: DashboardSnapshot): DashboardSnapshot {
 }
 
 export function createInitialMockSnapshot(): DashboardSnapshot {
+  const presentations = buildAgentPresentations(MOCK_AGENT_FIXTURES.map((fixture) => fixture.id));
   const baseSnapshot: DashboardSnapshot = {
     gateway: {
       mode: "mock",
@@ -406,7 +407,7 @@ export function createInitialMockSnapshot(): DashboardSnapshot {
     },
     conferenceAgentId: "alpha",
     agents: MOCK_AGENT_FIXTURES.map((fixture, index) => ({
-      ...buildAgentPresentation(fixture.id, index),
+      ...presentations[index],
       status: fixture.status,
       model: fixture.model,
     })),

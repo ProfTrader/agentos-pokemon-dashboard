@@ -59,8 +59,30 @@ export function getPokemonSpriteUrl(pokemonId: string) {
   return `https://img.pokemondb.net/sprites/heartgold-soulsilver/normal/${pokemonId}.png`;
 }
 
+export function buildAgentPresentations(agentIds: string[]) {
+  const usedSpriteIndexes = new Set<number>();
+
+  return agentIds.map((agentId, index) => {
+    let spriteIndex = stableIndex(agentId, POKEMON_POOL.length);
+
+    while (usedSpriteIndexes.has(spriteIndex) && usedSpriteIndexes.size < POKEMON_POOL.length) {
+      spriteIndex = (spriteIndex + 1) % POKEMON_POOL.length;
+    }
+
+    usedSpriteIndexes.add(spriteIndex);
+
+    return {
+      id: agentId,
+      name: titleCase(agentId),
+      pokemonId: POKEMON_POOL[spriteIndex],
+      role: ROLE_POOL[index % ROLE_POOL.length],
+    };
+  });
+}
+
 export function buildAgentPresentation(agentId: string, index = 0) {
-  const pokemonId = POKEMON_POOL[stableIndex(agentId, POKEMON_POOL.length)];
+  const pokemonId =
+    POKEMON_POOL[(stableIndex(agentId, POKEMON_POOL.length) + index) % POKEMON_POOL.length];
   const role = ROLE_POOL[index % ROLE_POOL.length];
 
   return {
